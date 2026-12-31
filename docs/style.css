@@ -194,6 +194,7 @@ dialog .section-head {margin-bottom:14px;}
 .subscription-leg p {margin:5px 0 10px;}
 .subscription-leg .pair {flex-wrap:wrap;align-items:stretch;}
 .subscription-leg .pair>* {min-height:43px;font-size:15px;}
+.subscription-leg .primary {background:var(--teal);}
 .subscription-leg input {width:100%;margin-block:8px 0;border:1px solid var(--line);border-radius:7px;padding:8px;color:var(--teal);font-size:13px;}
 .subscription-help {padding:10px 0;}
 .subscription-help summary {font-size:14px;}
