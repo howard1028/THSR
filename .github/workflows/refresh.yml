@@ -23,7 +23,9 @@ concurrency:
 
 jobs:
   refresh:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'issues' || startsWith(github.event.issue.title, 'THSR calendar: '))
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'issues' || startsWith(github.event.issue.title, 'THSR calendar: '))
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
