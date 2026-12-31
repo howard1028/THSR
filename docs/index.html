@@ -83,7 +83,7 @@
           </div>
           <div id="fares"></div>
           <div id="charges">
-            <label class="check"><input id="fee" type="checkbox">超商取票 <span>每張加收 NT$ 10</span></label><span id="fee-total"></span>
+            <label class="check"><input id="fee" type="checkbox">超商取票 <span id="fee-label"></span></label><span id="fee-total"></span>
           </div>
           <div class="pay" aria-live="polite">
             <div><strong>預估總額</strong><small id="saved"></small></div>
@@ -102,8 +102,16 @@
       </details>
       <button class="plain" id="copy"><i data-icon="link"></i>複製行程連結</button>
     </div>
+    <details class="wrap bulletin">
+      <summary><i data-icon="ticket"></i>最新開賣公告與優惠<i data-icon="down"></i></summary>
+      <div class="bulletin-body">
+        <section><h3>近期公告</h3><div id="news"></div></section>
+        <section><h3>官網優惠一覽</h3><div id="offers"></div></section>
+      </div>
+      <p>專案及臨時加班車請點選公告確認資格與時段。試算僅納入有明確票價及適用條件的票種。</p>
+    </details>
   </main>
-  <footer class="wrap">非台灣高鐵官方網站<span>·</span>資料核對於 <time id="updated"></time><span>·</span><button class="plain" data-open="sources">資料來源</button></footer>
+  <footer class="wrap"><span>非台灣高鐵官方網站</span> · <span>資料版本 <time id="updated"></time></span> · <button class="plain" data-open="sources">更新與來源</button></footer>
   <dialog id="day-picker" aria-labelledby="day-heading">
     <div class="section-head"><h2 id="day-heading">選擇乘車日</h2><button class="close" aria-label="關閉" data-close><i data-icon="x"></i></button></div>
     <div class="month-bar">
@@ -132,7 +140,7 @@
   <dialog id="help" aria-labelledby="help-heading">
     <div class="section-head"><h2 id="help-heading">使用說明</h2><button class="close" data-close aria-label="關閉"><i data-icon="x"></i></button></div>
     <h3>選日期，看開賣時間</h3>
-    <p>對號座一般在乘車日前 28 天的台灣時間 00:00 開賣。週六、日的車票會在四週前的週五一起開賣。遇到已公告的疏運期間，優先採用公告日期。</p>
+    <p>對號座一般在乘車日前 <span id="advance"></span> 天的台灣時間 00:00 開賣。週六、日車票會提前到週五開賣。遇到已公告的疏運期間，優先採用公告日期。</p>
     <p>若有新的調整公告，按開賣時間旁的鉛筆即可自行修改。已經開賣的車票可直接前往訂票。</p>
     <h3>選票種，比較折扣</h3>
     <p>在「票種與張數」調整人數，再點選票價列試算總額。預設試算最低可選折數，優惠名額及適用車次須到高鐵確認。來回分兩筆單程估算。</p>
@@ -143,7 +151,9 @@
   </dialog>
   <dialog id="sources" aria-labelledby="source-heading">
     <div class="section-head"><h2 id="source-heading">官方資料來源</h2><button class="close" data-close aria-label="關閉"><i data-icon="x"></i></button></div>
-    <p>本工具採用台灣高鐵公布的票價表及疏運日程，未連線查詢即時餘票。已收錄 2026、2027 年度疏運表，含 2028 年元旦。臨時變動請以最新公告為準。</p>
+    <p>每天台灣時間 06:23、18:23 排程查核官網。資料異動通過檢查後自動發布，無異動時每週更新核對日期。若查核失敗，保留上一版資料。</p>
+    <p>本版核對時間為 <strong id="verified"></strong>（台灣時間），疏運表收錄至 <strong id="coverage"></strong>。臨時變動及即時餘票請以高鐵官網為準。已匯入行事曆的事件不會自動變更。</p>
+    <p><a class="history" href="https://github.com/howard1028/THSR/actions/workflows/refresh.yml" target="_blank" rel="noopener noreferrer">查看自動更新紀錄 ↗</a></p>
     <div id="links"></div>
   </dialog>
   <div id="toast" role="status" hidden></div>

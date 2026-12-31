@@ -1,8 +1,9 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const r = require('../docs/rail.js');
-const data = require('../docs/data.js');
+// Historic examples use a frozen reference, so legitimate fare changes can ship.
+const data = require('./reference.json');
+const r = require('../docs/rail.js').createRail(data);
 const now = Date.parse('2027-01-01T02:00:00+08:00');
 const plan = (options={}) => ({from:1, to:11, car:'standard', dates:['2027-02-05'],
   people:{adult:1,student:0,half:0},lead:1,time:'20:00',fee:false,choices:[{},{}],overrides:[],...options});

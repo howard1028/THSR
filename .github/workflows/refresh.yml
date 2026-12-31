@@ -1,0 +1,88 @@
+name: Verify THSR data and publish Pages
+
+on:
+  schedule:
+    # Taipei 06:23 and 18:23 (UTC+8).
+    - cron: '23 10,22 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: thsr-pages
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    outputs:
+      publish: ${{ steps.release.outputs.publish }}
+      revision: ${{ steps.release.outputs.revision }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Read and cross-check official THSR tables
+        run: npm run sync
+      - name: Validate candidate, calendar and failure cases
+        run: npm test
+      - name: Save verified data and check for an unpublished version
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          publish=false
+          if ! git diff --quiet -- docs/data.js; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -- docs/data.js
+            git commit -m 'Refresh verified THSR fares, promotions and release dates' -- docs/data.js
+            git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:main
+            publish=true
+          elif [[ "$GITHUB_EVENT_NAME" == push ]] || ! node scripts/live.mjs; then
+            # Retry publication on the next check if a prior deployment failed.
+            publish=true
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Package only the static site
+        if: steps.release.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: docs
+
+  deploy:
+    needs: refresh
+    if: needs.refresh.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.refresh.outputs.revision }}
+          persist-credentials: false
+      - name: Deploy verified website
+        id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Compare deployed files with the verified snapshot
+        run: node scripts/live.mjs --wait

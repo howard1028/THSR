@@ -166,6 +166,15 @@ details[open] summary .icon:last-child {transform:rotate(180deg);}
 #notes a .icon {width:16px;}
 footer { font-size:13px;justify-content:center; color:var(--muted);padding:32px 0;gap:6px;flex-wrap:wrap; }
 footer .plain {text-decoration:underline;text-underline-offset:3px;}
+.bulletin {margin-top:16px;color:#496562;font-size:14px;}
+.bulletin-body {display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:14px;}
+.bulletin-body section {min-width:0;border-radius:15px;padding:20px;background:white;}
+.bulletin h3 {font-size:16px;color:var(--ink);margin-bottom:8px;}
+.bulletin a {display:flex;align-items:baseline;justify-content:space-between;gap:12px;line-height:1.6;border-top:1px solid #e3e9e5;padding:9px 0;overflow-wrap:anywhere;}
+.bulletin a span:last-child {white-space:nowrap;color:var(--teal);font-size:13px;}
+.bulletin a:hover,.history {color:var(--teal);text-decoration:underline;text-underline-offset:3px;}
+.bulletin p {font-size:13px;margin-top:12px;line-height:1.7;}
+@media(max-width:800px){.bulletin-body {grid-template-columns:1fr;gap:12px;}.bulletin{font-size:13px;}}
 
 body:has(dialog[open]) { overflow:hidden; }
 dialog { width:min(432px,calc(100% - 28px));border:none;color:var(--ink);padding:25px;border-radius:21px;box-shadow:0 18px 90px #06252445;max-height:90dvh;overscroll-behavior:contain; }

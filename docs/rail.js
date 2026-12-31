@@ -1,5 +1,5 @@
 // Calendar arithmetic uses civil dates in Taiwan, never the device's local timezone.
-const rail = ((data) => {
+function createRail(data) {
   'use strict';
   const DAY = 86400000;
   const STATIONS = data.stations;
@@ -17,24 +17,33 @@ const rail = ((data) => {
   const validDate = date => /^\d{4}-\d{2}-\d{2}$/.test(date) &&
     Number.isFinite(Date.parse(date)) && dateOnly(Date.parse(date)) === date;
   const carNames = {standard:'標準車廂', business:'商務車廂', free:'一般自由座', peak:'指定車次自由座'};
-  const groups = {adult:'全票', student:'大學生', half:'優待票'};
-  const rates = {
-    full: '全票原價', e65: '早鳥 65 折', e80: '早鳥 8 折', e90: '早鳥 9 折',
-    s50: '大學生 5 折', s75: '大學生 75 折', s88: '大學生 88 折', half: '優待票 5 折',
-    night77: '紅眼 77 折', night88: '紅眼 88 折'
-  };
-  const isPeak = day => day === '2027-02-09' || day === '2027-02-10';
+  const groups = {adult:'全票', student:'大學生', half:'優待票', youth:'少年'};
+  const rates = {full:'全票原價',half:'優待票 5 折'};
+  const discounts = {e:[],s:[],y:[],night:[]};
+  const kinds = {e:'早鳥',s:'大學生',y:'少年',night:'紅眼'};
+  const byPercent = (a,b)=>Number(a.slice(-2))-Number(b.slice(-2));
+  for (const key of Object.keys(data.fares)) {
+    const m=key.match(/^(e|s|y|night)(\d{2})$/);
+    if (!m) continue;
+    rates[key]=kinds[m[1]]+' '+m[2].replace(/0$/,'')+' 折';
+    discounts[m[1]].push(key);
+  }
+  for (const list of Object.values(discounts)) list.sort(byPercent);
+  const within=(day,range)=>!!range && day>=range.start && day<=range.end;
+  const isPeak = day => within(day,data.peak);
+  const isYouth = day => within(day,data.youth);
   function sale(day, car = 'standard', override = '') {
     if (!validDate(day)) throw new RangeError('日期格式錯誤');
     if (car === 'peak' && !isPeak(day)) throw new RangeError('當天無指定車次自由座');
     if (car === 'free') return {date:day, time:'05:00', rule:'乘車當日到站購買，05:00 起可用 T-EX'};
     const special = data.holidays.find(([,start,end]) => day >= start && day <= end);
-    const offset = ({6:29,0:30})[weekday(day)] || 28;
+    const {advance}=data.rules;
+    const offset = advance + (({6:1,0:2})[weekday(day)] || 0);
     const coverage = data.holidays.at(-1)[2];
     let result = {date:add(day, -offset), time:'00:00',
-      rule:offset === 28 ? '一般預售・乘車日前 28 天開放' : '週末預售・提前至四週前的週五開賣', uncertain: day > coverage};
+      rule:offset === advance ? '一般預售・乘車日前 '+advance+' 天開放' : '週末預售・提前至週五開賣', uncertain: day > coverage};
     if (special) result = {date:special[3], time:'00:00', rule:special[0] + '疏運・依高鐵公告開賣'};
-    if (car === 'peak') result = {date:'2027-01-12', time:'00:00', rule:'春節超尖峰・指定車次自由座'};
+    if (car === 'peak') result = {date:data.peak.opens, time:data.peak.time, rule:'春節超尖峰・指定車次自由座'};
     if (validDate(override) && override <= day) result = {date:override, time:'00:00', rule:'自行指定開賣日期'};
     return result;
   }
@@ -46,18 +55,17 @@ const rail = ((data) => {
     const full = value(normal);
     if (!full) throw new RangeError('此區間無商務車廂');
     if (rate === 'full') return full;
-    if (rate === 'half') return normal === 'free' ? value('freeHalf') : full / 2;
-    if (normal !== 'standard' || !rates[rate]) throw new RangeError('此優惠不適用');
-    if (rate === 'night88') return value('s88');
-    return rate === 's50' ? full / 2 : value(rate);
+    if (rate === 'half') return value(normal+'Half');
+    if (normal !== 'standard' || !Object.hasOwn(rates,rate)) throw new RangeError('此優惠不適用');
+    return value(rate);
   }
   function getRates(type, car, day, nowDay) {
     if (type === 'half') return ['half'];
     if (car !== 'standard') return ['full'];
-    if (type === 'student') return ['s50', 's75', 's88', 'full'];
-    const early = day >= add(nowDay, 4);
-    if (isPeak(day)) return early ? ['e65','night77','e80','night88','e90','full'] : ['night77','night88','full'];
-    return early ? ['e65', 'e80', 'e90', 'full'] : ['full'];
+    if (type === 'student') return [...discounts.s,'full'];
+    if (type === 'youth') return isYouth(day) ? [...discounts.y,'full'] : ['full'];
+    const early = day >= add(nowDay, data.rules.cutoff) ? discounts.e : [];
+    return [...early,...(isPeak(day)?discounts.night:[])].sort(byPercent).concat('full');
   }
 
   function calculate(state, now = Date.now()) {
@@ -65,7 +73,7 @@ const rail = ((data) => {
     const nowDay = today(now);
     const count = Object.values(people).reduce((a,b) => a+b, 0);
     const free = car === 'peak' || car === 'free';
-    const feePerTicket = !free && fee ? 10 : 0;
+    const feePerTicket = !free && fee ? data.rules.ticketFee : 0;
     const full = price(from, to, car);
     if (count < 1 || count > (car === 'peak' ? 4 : 10)) throw new RangeError('張數錯誤');
     if (!Number.isInteger(lead) || lead < 0 || lead > 365 ||
@@ -84,13 +92,13 @@ const rail = ((data) => {
           const unit = price(from, to, car, rate);
           return {rate, name:rates[rate], unit, amount:unit * qty, saved:(full - unit) * qty};
         });
-        const selected = options.find(row => row.rate === choices[i][type]) || options[0];
+        const selected = options.find(row => row.rate === choices[i]?.[type]) || options[0];
         return {type, qty, options, selected};
       });
       const amount = lines.reduce((sum, line) => sum + line.selected.amount, 0) + feePerTicket * count;
       return {segment, route, day, opening, starts, reminderDay, reminderTime, notify,
         status:starts <= now ? 'open' : notify <= now ? 'late' : 'ready',
-        lines, amount, cutoff:add(day, -4)};
+        lines, amount, cutoff:add(day, -data.rules.cutoff)};
     });
     const total = legs.reduce((sum,leg) => sum + leg.amount, 0);
     const tickets = count * legs.length;
@@ -135,9 +143,9 @@ const rail = ((data) => {
           l.lines.map(({selected,qty}) => selected.name + ' × ' + qty + ' 張').join('、') + '，預估 ' + money(l.amount)].join('\n')),
         '本次合計 ' + money(total) + (result.fees ? '（含超商取票費）' : '') + '，優惠及座位依訂票結果為準。',
         isFree ? '請在車站使用 T-EX 或至窗口、售票機購票。' : '高鐵訂票 ' + BOOK,
-        state.car === 'peak' ? '限始發站 12:00 至 19:59 發車的指定車次。' : '',
+        state.car === 'peak' ? '限始發站 '+data.peak.from+' 至 '+data.peak.to+' 發車的指定車次。' : '',
         legs.some(l=>l.lines.some(row=>row.selected.rate.startsWith('night'))) ?
-          '紅眼優惠以始發站時間為準。77 折為 05:00–07:00、23:00 起，88 折為 07:01–09:00、22:00–22:59。' : ''
+          '紅眼優惠以始發站時間為準。'+data.peak.times+'。' : ''
       ].filter(Boolean).join('\n');
       const id = [state.from, state.to, state.car, ...legs.map(l=>l.day), starts, notify, result.count, total].join('-');
       return {title, detail, starts, notify, uid:id+'@thsr-reminder.local'};
@@ -165,6 +173,7 @@ const rail = ((data) => {
     return 'https://calendar.google.com/calendar/render?' + params;
   }
   return {STATIONS, BOOK, carNames, groups, pad, fmt, dow, today, weekday, add, money, daysTo,
-    taipei, validDate, isPeak, sale, price, calculate, events, ics, google};
-})(typeof module !== 'undefined' ? require('./data.js') : railData);
-if (typeof module !== 'undefined') module.exports = rail;
+    taipei, validDate, isPeak, isYouth, sale, price, calculate, events, ics, google};
+}
+const rail = createRail(typeof module !== 'undefined' ? require('./data.js') : railData);
+if (typeof module !== 'undefined') module.exports = {...rail,createRail};

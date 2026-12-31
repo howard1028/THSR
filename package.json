@@ -1,0 +1,11 @@
+{
+  "name": "thsr-reminder",
+  "private": true,
+  "scripts": {
+    "test": "node --check docs/app.js && node --test tests/rail.test.cjs tests/update.test.mjs",
+    "sync": "node scripts/sync.mjs"
+  },
+  "dependencies": {
+    "parse5": "8.1.1"
+  }
+}

@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 const $ = id => document.getElementById(id);
-const {STATIONS, groups, pad, fmt, dow, today, add, money, daysTo, validDate, isPeak} = rail;
+const {STATIONS, groups, pad, fmt, dow, today, add, money, daysTo, validDate, isPeak, isYouth} = rail;
 const paths = {
   down:'m6 9 6 6 6-6', left:'m15 18-6-6 6-6',right:'m9 18 6-6-6-6',x:'M6 6l12 12M18 6 6 18',
   swap:'M3 8h17l-4-4m5 12H4l4 4',
@@ -25,12 +25,14 @@ const paths = {
 paths.calendarPlus = paths.calendar + 'M9 15.5h6m-3-3v6';
 const icon = key => '<svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="' + paths[key] + '"/></svg>';
 document.querySelectorAll('[data-icon]').forEach(el => el.outerHTML = icon(el.dataset.icon));
+const productSource = title => railData.catalog.find(item=>item.title===title)?.article;
 const sources = {
+  '票價產品一覽表':'caa6fac8-b875-4ad6-b1e6-96c2902d12a6',
   '對號座開放訂位規則':'d4b49835-e43b-4be8-bc4d-0a1fe74143ff',
   '疏運期間及預售日':'60dbfb79-ac20-4280-8ffb-b09e7c94f043',
   '一般票價與優待票':'743c51ac-124d-4b1a-a57b-1fd820848032',
-  '早鳥優惠與票價':'7039d17d-1463-4c14-ad93-4d491dedcad5',
-  '大學生優惠與票價':'530e869c-479d-441a-a4b4-61a8166827e9',
+  '早鳥優惠與票價':productSource('早鳥優惠'),
+  '大學生優惠與票價':productSource('大學生優惠'),
   '便利商店購票與費用':'baba745a-d802-440c-b762-3eef37b96b60',
   '網路訂票說明':'dea241a9-fe69-4e9d-b9a5-6caed6e486d6',
   'T-EX 行動購票說明':'4d262503-84bc-4963-a58e-4ca1a6453ad3',
@@ -38,9 +40,32 @@ const sources = {
   '自由座購票須知':'1ee878bf-475a-40d0-8f88-44806522427c',
   '2027 春節指定車次與紅眼優惠':'f5bd4c0d-9283-4a1b-8b63-c7b3a3971f20'
 };
+if (railData.youth) sources['少年優惠與票價']=productSource('少年優惠');
+if (!railData.peak) delete sources['2027 春節指定車次與紅眼優惠'];
 const sourceLink = label => '<a target="_blank" rel="noopener noreferrer" href="https://www.thsrc.com.tw/ArticleContent/' + sources[label] + '">' + label + icon('external') + '</a>';
 $('links').innerHTML = Object.keys(sources).map(sourceLink).join('');
 $('updated').textContent = railData.checked.replaceAll('-', '/');
+$('verified').textContent = (railData.verifiedAt||railData.checked).replace('T',' ').slice(0,16).replaceAll('-','/');
+$('coverage').textContent = railData.holidays.at(-1)[2].replaceAll('-', '/');
+$('advance').textContent = railData.rules.advance;
+$('fee-label').textContent = '每張加收 '+money(railData.rules.ticketFee);
+function bulletin(id,items) {
+  for (const {title,article,date,offer} of items) {
+    const link = document.createElement('a');
+    link.href='https://www.thsrc.com.tw/ArticleContent/'+(article||sources['票價產品一覽表']);
+    link.target='_blank';
+    link.rel='noopener noreferrer';
+    for (const value of [title, date || (offer==='--' ? '詳情' : offer)]) {
+      const span=document.createElement('span');
+      span.textContent=value;
+      link.appendChild(span);
+    }
+    $(id).appendChild(link);
+  }
+  if (!items.length) $(id).textContent='目前沒有新公告。';
+}
+bulletin('news',railData.news);
+bulletin('offers',railData.catalog);
 const openDialog = id => { $(id).showModal(); $(id).scrollTop = 0; };
 document.addEventListener('click', e => {
   const btn = e.target.closest('button');
@@ -60,7 +85,7 @@ function toast(message) {
 }
 const sum = obj => Object.values(obj).reduce((n,x)=>n+x,0);
 const defaultState = () => ({
-  from:1, to:11, dates:[add(today(),35)], car:'standard', people:{adult:1, student:0, half:0},
+  from:1, to:11, dates:[add(today(),railData.rules.advance+7)], car:'standard', people:{adult:1, student:0, half:0, youth:0},
   choices:[{},{}], fee:false, lead:1, time:'20:00', overrides:['','']
 });
 let state = defaultState();
@@ -74,23 +99,23 @@ function loadPlan() {
   const [from,to] = params.get('trip').split('-').map(Number);
   const dates = (params.get('days') || '').split(',');
   const car = params.get('car');
-  const [adult,student,half] = (params.get('qty') || '').split(',').map(Number);
-  const count = adult + student + half;
+  const [adult,student,half,youth=0] = (params.get('qty') || '').split(',').map(Number);
+  const count = adult + student + half + youth;
   const lead = Number(params.get('lead'));
   const time = params.get('at');
   if (!STATIONS[from] || !STATIONS[to] || from === to || !Object.hasOwn(rail.carNames,car) ||
-      ![adult,student,half].every(n => Number.isInteger(n) && n >= 0) || count < 1 || count > 10 ||
+      ![adult,student,half,youth].every(n => Number.isInteger(n) && n >= 0) || count < 1 || count > 10 ||
       !dates.every(d => validDate(d) && d >= today() && d <= '9998-12-31') ||
       dates.length > 2 || dates[1] < dates[0] || !Number.isInteger(lead) || lead < 0 || lead > 365 ||
       !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
     toast('連結已過期或資料不完整，已載入預設行程。');
     return;
   }
-  Object.assign(p,{from,to,dates,car,people:{adult,student,half},lead,time,fee:params.get('fee')==='1'});
+  Object.assign(p,{from,to,dates,car,people:{adult,student,half,youth},lead,time,fee:params.get('fee')==='1'});
   dates.forEach((day,i) => {
     const override = params.get('open'+i);
     if (validDate(override) && override <= day) p.overrides[i] = override;
-    for (const type of ['adult','student']) p.choices[i][type] = params.get(type+i);
+    for (const type of ['adult','student','youth']) p.choices[i][type] = params.get(type+i);
   });
   state = p;
 }
@@ -148,8 +173,9 @@ const descriptions = {adult:'可選早鳥優惠',student:'指定車次，需符�
 function passengers() {
   const max = state.car === 'peak' ? 4 : 10;
   const n = sum(draft);
-  $('counts').innerHTML = Object.keys(groups).map(k => {
-    const disabled = state.car !== 'standard' && k === 'student';
+  $('counts').innerHTML = Object.keys(groups).filter(k=>k!=='youth'||state.dates.some(isYouth)).map(k => {
+    const disabled = state.car !== 'standard' && ['student','youth'].includes(k);
+    if (k==='youth') descriptions.youth=railData.youth.min+'～'+railData.youth.max+' 歲，限指定車次';
     const label = disabled ? '僅限標準車廂對號座' : k === 'adult' && state.car !== 'standard' ? '原價購票' : descriptions[k];
     return `<div class="counter"><div><strong>${groups[k]}</strong><small>${label}</small></div>
       <div><button data-key="${k}" data-by="-1" aria-label="減少${groups[k]}" ${!draft[k]?'disabled':''}>−</button><b>${draft[k]}</b>
@@ -297,23 +323,31 @@ function fareRows() {
 function renderNotes() {
   const {legs} = result;
   const flags = [], tips = [];
+  if (daysTo(railData.checked,today())>9) flags.push('近期未能確認最新資料，請核對高鐵官網公告。');
   if (legs.some(l=>l.opening.uncertain)) flags.push('超出已收錄的疏運日程，依一般規則推估。請核對最新公告。');
   if (state.car === 'standard' && state.people.adult) {
     tips.push(legs.map(l=>l.segment+'早鳥最晚訂票日為 '+fmt(l.cutoff)).join('，')+'。優惠限本人單程搭乘，需攜帶有效證件正本。名額售完可能提前截止。');
     for (const leg of legs) {
-      if (today() > leg.cutoff) flags.push(leg.segment+'早鳥優惠已截止，全票按原價計算。');
+      if (today() > leg.cutoff) flags.push(leg.segment+'早鳥優惠已截止。');
     }
   }
   if (state.people.student) tips.push('大學生優惠限指定車次，請備妥實體學生證及所需的當學期在學證明。');
+  if (state.people.youth) {
+    const y=railData.youth;
+    flags.push('少年優惠適用 '+y.start+' 至 '+y.end+' 的指定車次，限 '+y.min+'～'+y.max+' 歲並須攜帶有照片與出生日期的證件正本。'+sourceLink('少年優惠與票價'));
+    for(const leg of legs) if(!isYouth(leg.day)) flags.push(leg.segment+'不在少年優惠期間，少年按全票計價。');
+  }
   if (state.people.half) tips.push('優待票適用未滿 12 歲兒童、符合資格的敬老或愛心票旅客，請備妥證明文件。');
   if (state.dates.length === 2) tips.push('去回程依兩筆單程計算，請分開訂票。若同時開賣，合併為一則提醒。');
   if (state.car === 'free') tips.push('05:00 是 T-EX「今日自由座」開放時間。乘車日到站後可開啟藍牙使用 App，或依車站營業時間購買。');
   else tips.push('網路預訂對號座通常須在發車前 1 小時完成。付款與取票期限依訂單為準。');
   if (state.dates.some(isPeak) && state.car === 'standard' && state.people.adult) {
-    flags.push('2/9、2/10 紅眼優惠依始發站發車時間計算。77 折適用 05:00–07:00、23:00 起，88 折適用 07:01–09:00、22:00–22:59。'+sourceLink('2027 春節指定車次與紅眼優惠'));
+    const {start,end,times}=railData.peak;
+    flags.push(start+' 至 '+end+' 紅眼優惠依始發站發車時間計算。'+times+'。'+sourceLink('2027 春節指定車次與紅眼優惠'));
   }
   if (state.dates.some(isPeak) && (state.car === 'free' || state.car === 'peak')) {
-    flags.push('2/9、2/10 始發站 12:00–19:59 發車的列車須預購指定車次自由座。一般自由座限 12:00 前及 19:30 起購買。'+sourceLink('2027 春節指定車次與紅眼優惠'));
+    const {start,end,from,to}=railData.peak;
+    flags.push(start+' 至 '+end+' 始發站 '+from+'–'+to+' 發車的列車須預購指定車次自由座。'+sourceLink('2027 春節指定車次與紅眼優惠'));
   }
   if (state.car === 'peak') tips.push('指定車次自由座限單程，每筆最多 4 張，無超商取票服務。');
   if (state.dates.length===2 && state.dates.some(isPeak) && state.car==='free') tips.push('如需指定車次自由座，請切換「單程」後選擇對應乘車日與車廂。');
@@ -324,7 +358,7 @@ function renderNotes() {
 function render() {
   const {from,to,dates,people} = state;
   const round = dates.length===2;
-  const business = Math.max(from,to) > 2;
+  const business = !!railData.fares.business[Math.max(from,to)][Math.min(from,to)];
   const peak = !round && isPeak(dates[0]);
   if ((state.car==='business' && !business) || (state.car==='peak' && !peak)) {
     state.car = 'standard';
@@ -339,6 +373,11 @@ function render() {
     people.adult += people.student;
     people.student = 0;
     toast('此車廂無大學生優惠，已將大學生改為全票。');
+  }
+  if (people.youth && (state.car!=='standard' || !dates.some(isYouth))) {
+    people.adult += people.youth;
+    people.youth = 0;
+    toast('此行程不適用少年優惠，已將少年改為全票。');
   }
   $('car').options[1].disabled = !business;
   $('car').options[3].hidden = !peak;
