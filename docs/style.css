@@ -188,6 +188,15 @@ dialog .section-head {margin-bottom:14px;}
 #help,#sources,#calendar-options { width:min(470px,calc(100% - 28px)); }
 #links a,.calendar-link { padding:13px 1px; border-top:1px solid #dfe8e4; color:var(--teal);font-weight:600;font-size:15px;gap:4px; }
 .calendar-link:hover,#links a:hover {color:var(--orange);}
+.calendar-once,#book-now:not([hidden]) {margin-top:9px;}
+.subscription-leg {border-top:1px solid var(--line);padding:12px 0;}
+.subscription-leg h3 {margin:0 0 5px;}
+.subscription-leg p {margin:5px 0 10px;}
+.subscription-leg .pair {flex-wrap:wrap;align-items:stretch;}
+.subscription-leg .pair>* {min-height:43px;font-size:15px;}
+.subscription-leg input {width:100%;margin-block:8px 0;border:1px solid var(--line);border-radius:7px;padding:8px;color:var(--teal);font-size:13px;}
+.subscription-help {padding:10px 0;}
+.subscription-help summary {font-size:14px;}
 #calendar-content strong {font-size:14px;display:block;margin-block:12px;}
 .month-bar {padding:3px 0 10px;}
 .month-bar button:disabled,.counter button:disabled {opacity:.36;}

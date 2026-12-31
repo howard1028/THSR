@@ -151,13 +151,17 @@ function createRail(data) {
       return {title, detail, starts, notify, uid:id+'@thsr-reminder.local'};
     });
   }
-  function ics(items, now = Date.now()) {
+  function ics(items, now = Date.now(), publication) {
     const rows = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//THSR Reminder//Travel Planner//ZH-TW','CALSCALE:GREGORIAN'];
+    if (publication) rows.push('NAME:'+calendarText(publication.name),'X-WR-CALNAME:'+calendarText(publication.name),
+      'REFRESH-INTERVAL;VALUE=DURATION:PT6H','X-PUBLISHED-TTL:PT6H','X-WR-TIMEZONE:Asia/Taipei');
     for (const e of items) {
       rows.push('BEGIN:VEVENT', 'UID:' + e.uid, 'DTSTAMP:' + stamp(now), 'DTSTART:' + stamp(e.starts),
         'DTEND:' + stamp(e.starts + 15*60000), 'SUMMARY:' + calendarText(e.title), 'DESCRIPTION:' + calendarText(e.detail),
         'TRANSP:TRANSPARENT');
-      for (const when of new Set([e.notify,e.starts])) {
+      if (publication) rows.push('SEQUENCE:'+publication.sequence,'LAST-MODIFIED:'+stamp(now),
+        'STATUS:'+(e.cancelled?'CANCELLED':'CONFIRMED'));
+      for (const when of e.cancelled ? [] : new Set([e.notify,e.starts])) {
         const minutes = (e.starts - when) / 60000;
         rows.push('BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:' + (minutes ? '-PT' + minutes + 'M' : 'PT0M'),
           'DESCRIPTION:' + calendarText(e.title),'END:VALARM');

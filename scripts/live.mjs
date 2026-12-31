@@ -3,7 +3,9 @@ import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 
 const base = 'https://howard1028.github.io/THSR/';
-const files = ['index.html','data.js','rail.js','app.js','style.css','train.svg','landscape.svg'];
+const manifest=JSON.parse(await readFile(new URL('../docs/cal/index.json',import.meta.url),'utf8'));
+const files = ['index.html','data.js','rail.js','app.js','subscription.js','style.css','train.svg','landscape.svg',
+  'cal/index.json', ...manifest.samples.map(key=>'cal/'+key+'.ics')];
 const attempts = process.argv.includes('--wait')?12:1;
 const normalize=s=>s.replaceAll('\r\n','\n');
 for(let i=0;i<attempts;i++) {

@@ -434,6 +434,92 @@ function calendarOptions() {
   openDialog('calendar-options');
 }
 $('calendar').onclick = calendarOptions;
+let subscriptionTimer;
+let subscriptionGeneration=0;
+const subscriptionList=$('subscription-list');
+const subscriptionStatus=$('subscription-status');
+function subscriptionElement(tag,text,className) {
+  const el=document.createElement(tag);
+  el.textContent=text;
+  if(className) el.className=className;
+  return el;
+}
+function subscriptionRow(key,manifest,leg,caption) {
+  const section=subscriptionElement('section','','subscription-leg');
+  const urls=subscriptions.urls(key);
+  const opening=rail.sale(leg.day,state.car);
+  section.append(subscriptionElement('h3',caption+fmt(leg.day)),
+    subscriptionElement('p',rail.carNames[state.car]+' · '+(state.lead?state.lead+' 天前 '+state.time:'開賣當下')+
+      ' · '+fmt(opening.date)+' '+opening.time+' 開放購票'));
+  if(state.overrides[state.dates.indexOf(leg.day)]) section.append(subscriptionElement('p','訂閱採用官網時程；自行指定的開賣日僅適用於一次性加入。'));
+  if(!subscriptions.available(key,manifest)) {
+    section.append(subscriptionElement('p','這組設定可由 GitHub 建立。送出公開申請後，系統會產生網址並在這裡顯示。申請會公開你的 GitHub 帳號、乘車日、購票類別和提醒時間。'));
+    const request=subscriptionElement('a','在 GitHub 建立這組訂閱 ↗','secondary');
+    Object.assign(request,{href:urls.request,target:'_blank',rel:'noopener noreferrer'});
+    section.append(request);
+    return section;
+  }
+  const buttons=subscriptionElement('div','','pair');
+  const open=subscriptionElement('a','開啟訂閱','primary');
+  open.href=urls.webcal;
+  const copy=subscriptionElement('button','複製訂閱網址','secondary');
+  const input=document.createElement('input');
+  Object.assign(input,{type:'url',value:urls.https,readOnly:true});
+  input.setAttribute('aria-label',caption+leg.day+' HTTPS 訂閱網址');
+  input.onclick=()=>input.select();
+  copy.onclick=async()=>{
+    try {
+      await navigator.clipboard.writeText(urls.https);
+      subscriptionStatus.textContent='已複製 '+leg.day+' 的訂閱網址，請貼到行事曆的網址訂閱欄位。';
+    } catch {
+      input.focus(); input.select();
+      subscriptionStatus.textContent='已選取網址，請使用裝置的複製功能。';
+    }
+  };
+  buttons.append(open,copy);
+  section.append(buttons,input);
+  return section;
+}
+async function loadSubscriptionLinks(generation) {
+  const manifestURL=new URL('cal/index.json',subscriptions.base);
+  manifestURL.searchParams.set('check',Date.now());
+  try {
+    const response=await fetch(manifestURL,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+    if(!response.ok) throw Error('無法讀取訂閱清單');
+    const manifest=await response.json();
+    if(generation!==subscriptionGeneration) return;
+    const seen=new Set();
+    const rows=[];
+    let pending=false;
+    for(const leg of result.legs) {
+      const key=subscriptions.key(leg.day,state.car,state.lead,state.time);
+      if(seen.has(key)) continue;
+      seen.add(key);
+      const caption=state.dates.length===2 && state.dates[0]===state.dates[1]?'去回程 ':leg.segment+' ';
+      rows.push(subscriptionRow(key,manifest,leg,caption));
+      pending ||= !subscriptions.available(key,manifest);
+    }
+    subscriptionList.replaceChildren(...rows);
+    subscriptionStatus.textContent=pending?'此視窗會定期檢查訂閱是否已發布。':
+      (seen.size>1?'兩個乘車日各有一個網址，請分別加入。':'');
+    if(pending) subscriptionTimer=setTimeout(()=>loadSubscriptionLinks(generation),30000);
+  } catch {
+    if(generation!==subscriptionGeneration) return;
+    subscriptionStatus.textContent='暫時無法取得訂閱網址，稍後會再試。';
+    subscriptionTimer=setTimeout(()=>loadSubscriptionLinks(generation),15000);
+  }
+}
+$('subscribe').onclick=()=>{
+  checkClock();
+  subscriptionList.replaceChildren();
+  subscriptionStatus.textContent='正在確認已發布的訂閱網址…';
+  openDialog('subscription-options');
+  loadSubscriptionLinks(++subscriptionGeneration);
+};
+$('subscription-options').addEventListener('close',()=>{
+  subscriptionGeneration++;
+  clearTimeout(subscriptionTimer);
+});
 function checkClock() {
   const nowDay = today();
   if (clockDay !== nowDay || result.bookings.some(e=>e.notify<=Date.now())) {

@@ -1,4 +1,5 @@
 .qa/
 node_modules/
+docs/cal/
 .DS_Store
 Thumbs.db

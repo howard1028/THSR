@@ -2,7 +2,8 @@
   "name": "thsr-reminder",
   "private": true,
   "scripts": {
-    "test": "node --check docs/app.js && node --test tests/rail.test.cjs tests/update.test.mjs",
+    "test": "node --check docs/app.js && node --test tests/rail.test.cjs tests/update.test.mjs tests/subscription.test.mjs",
+    "calendars": "node scripts/calendars.mjs",
     "sync": "node scripts/sync.mjs"
   },
   "dependencies": {

@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="style.css">
   <script defer src="data.js"></script>
   <script defer src="rail.js"></script>
+  <script defer src="subscription.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -89,7 +90,8 @@
             <div><strong>預估總額</strong><small id="saved"></small></div>
             <strong class="amount"><span>NT$</span> <span id="amount"></span></strong>
           </div>
-          <button class="primary" id="calendar"><i data-icon="calendarPlus"></i>加入行事曆</button>
+          <button class="primary" id="subscribe"><i data-icon="calendarPlus"></i>訂閱開賣提醒</button>
+          <button class="secondary calendar-once" id="calendar"><i data-icon="calendar"></i>一次性加入行事曆</button>
           <a class="primary" id="book-now" href="https://irs.thsrc.com.tw/IMINT?locale=tw" target="_blank" rel="noopener noreferrer" hidden>前往高鐵訂票<i data-icon="external"></i></a>
           <p id="disclaimer"></p>
         </div>
@@ -132,6 +134,18 @@
     <div class="section-head"><h2 id="calendar-heading"><i data-icon="calendarPlus"></i>加入行事曆</h2><button class="close" aria-label="關閉" data-close><i data-icon="x"></i></button></div>
     <div id="calendar-content"></div>
   </dialog>
+  <dialog id="subscription-options" aria-labelledby="subscription-heading">
+    <div class="section-head"><h2 id="subscription-heading"><i data-icon="calendar"></i>訂閱開賣提醒</h2><button class="close" data-close aria-label="關閉"><i data-icon="x"></i></button></div>
+    <p>訂閱後，行事曆會定期讀取高鐵的最新開賣時間。開賣日和提前提醒會一起調整，實際更新速度依行事曆服務而定。</p>
+    <div id="subscription-list"></div>
+    <p id="subscription-status" role="status" aria-live="polite"></p>
+    <details class="subscription-help"><summary>Google、Apple 和 Outlook 設定方式</summary>
+      <p><strong>Google</strong>　在電腦版行事曆的「其他日曆 → 從網址」貼上 HTTPS 訂閱網址。</p>
+      <p><strong>Apple</strong>　按「開啟訂閱」並確認，或在行事曆選「加入訂閱行事曆」後貼上網址。</p>
+      <p><strong>Outlook</strong>　在網頁版「新增行事曆 → 從網路訂閱」貼上網址。</p>
+      <p>請開啟這個訂閱行事曆的通知，並確認事件開始時會提醒。行事曆服務自行決定更新頻率，有時會超過一天。先前下載或儲存的事件，請在訂閱成功後移除一次，以免重複提醒。</p>
+    </details>
+  </dialog>
   <dialog id="edit" aria-labelledby="edit-heading">
     <div class="section-head"><h2 id="edit-heading">調整開賣日期</h2><button class="close" data-close aria-label="關閉"><i data-icon="x"></i></button></div>
     <p>有臨時公告時，可自行調整開賣日期。更換乘車日或車廂後會恢復自動計算。</p>
@@ -145,14 +159,14 @@
     <h3>選票種，比較折扣</h3>
     <p>在「票種與張數」調整人數，再點選票價列試算總額。預設試算最低可選折數，優惠名額及適用車次須到高鐵確認。來回分兩筆單程估算。</p>
     <h3>設定行事曆通知</h3>
-    <p>「1 天前」指開賣前一天的指定時間。選「開賣當下」則在開賣時提醒。按「加入行事曆」後，請在自己的行事曆確認儲存並開啟通知。網頁本身不會推播或自動訂票。</p>
-    <p>行事曆匯入後不會同步更新。如更改行程，請移除舊事件後重新加入。分享連結包含行程與票種，請只傳給信任的人。</p>
+    <p>「1 天前」指開賣前一天的指定時間。「訂閱開賣提醒」會跟隨官網開賣日調整。若要保存站名、票價及自訂開賣日，可選「一次性加入行事曆」。</p>
+    <p>訂閱以乘車日期、購票類別和提醒時間為準。來回可分別訂閱。變更乘車日或提醒偏好時，請改訂新網址。分享行程連結包含行程與票種，請只傳給信任的人。</p>
     <button class="secondary" data-open="sources">查看官方資料來源</button>
   </dialog>
   <dialog id="sources" aria-labelledby="source-heading">
     <div class="section-head"><h2 id="source-heading">官方資料來源</h2><button class="close" data-close aria-label="關閉"><i data-icon="x"></i></button></div>
     <p>每天台灣時間 06:23、18:23 排程查核官網。資料異動通過檢查後自動發布，無異動時每週更新核對日期。若查核失敗，保留上一版資料。</p>
-    <p>本版核對時間為 <strong id="verified"></strong>（台灣時間），疏運表收錄至 <strong id="coverage"></strong>。臨時變動及即時餘票請以高鐵官網為準。已匯入行事曆的事件不會自動變更。</p>
+    <p>本版核對時間為 <strong id="verified"></strong>（台灣時間），疏運表收錄至 <strong id="coverage"></strong>。通過查核後會一併發布最新的訂閱提醒。臨時變動及即時餘票請以高鐵官網為準。</p>
     <p><a class="history" href="https://github.com/howard1028/THSR/actions/workflows/refresh.yml" target="_blank" rel="noopener noreferrer">查看自動更新紀錄 ↗</a></p>
     <div id="links"></div>
   </dialog>
