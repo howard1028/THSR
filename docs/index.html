@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fcfaf3">
+  <meta name="description" content="依台灣高鐵預售規則與連假疏運公告計算開賣日，比較早鳥、大學生及優待票票價，設定 Google 或 Apple 行事曆提醒。">
+  <title>高鐵開賣提醒與票價試算 | 高鐵小幫手</title>
+  <link rel="icon" href="train.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="data.js"></script>
+  <script defer src="rail.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <nav class="wrap" aria-label="網站導覽">
+      <a class="logo" href="./"><img src="train.svg" width="44" height="36" alt="">高鐵小幫手</a>
+      <div class="nav-links">
+        <button data-open="help" class="plain"><i data-icon="help"></i>使用說明</button>
+        <a class="book" href="https://irs.thsrc.com.tw/IMINT?locale=tw" target="_blank" rel="noopener noreferrer">高鐵訂票<i data-icon="external"></i></a>
+      </div>
+    </nav>
+  </header>
+  <main>
+    <div class="hero">
+      <div class="wrap">
+        <h1>高鐵開賣提醒</h1>
+        <p>選好乘車日，<span>掌握開賣日與優惠票價。</span></p>
+      </div>
+    </div>
+    <noscript>請啟用 JavaScript 來計算票價與開賣時間。</noscript>
+    <div class="wrap dashboard">
+      <section class="panel settings" aria-labelledby="settings-title">
+        <div class="section-head">
+          <h2 id="settings-title"><i data-icon="train"></i>行程設定</h2>
+          <div class="switch" role="group" aria-label="行程類型">
+            <button aria-pressed="true" id="single">單程</button>
+            <button aria-pressed="false" id="return">來回</button>
+          </div>
+        </div>
+        <div class="fields">
+          <div class="route">
+            <label>出發站<span class="control station"><i data-icon="pin"></i><select id="from"></select><i data-icon="down"></i></span></label>
+            <button id="swap" title="交換起訖站" aria-label="交換起訖站"><i data-icon="swap"></i></button>
+            <label>抵達站<span class="control station"><i data-icon="pin"></i><select id="to"></select><i data-icon="down"></i></span></label>
+          </div>
+          <div class="pair" id="travel-days">
+            <div class="field"><span id="date-label">乘車日期</span>
+              <button class="control" id="date-out" aria-labelledby="date-label out-text" aria-haspopup="dialog"><i data-icon="calendar"></i><span id="out-text"></span><i data-icon="down"></i></button>
+            </div>
+            <div class="field" id="return-field" hidden><span id="back-label">回程日期</span>
+              <button class="control" id="date-back" aria-labelledby="back-label back-text" aria-haspopup="dialog"><i data-icon="calendar"></i><span id="back-text"></span><i data-icon="down"></i></button>
+            </div>
+          </div>
+          <div class="pair">
+            <label>車廂類型<span class="control"><i data-icon="seat"></i><select id="car">
+              <option value="standard">標準車廂</option><option value="business">商務車廂</option><option value="free">一般自由座</option><option value="peak" hidden>指定車次自由座</option>
+            </select><i data-icon="down"></i></span></label>
+            <div class="field"><span id="people-label">票種與張數</span>
+              <button id="people" class="control" aria-haspopup="dialog" aria-labelledby="people-label people-text"><i data-icon="person"></i><span id="people-text"></span><i data-icon="down"></i></button>
+            </div>
+          </div>
+        </div>
+        <div id="trip-notes"></div>
+        <div class="reminders">
+          <div class="section-head">
+            <h2><i data-icon="bell"></i>提醒設定</h2><span class="timezone">台灣時間 (UTC+8)</span>
+          </div>
+          <div class="pair">
+            <label>開賣前提醒<span class="control"><i data-icon="alarm"></i><select id="lead"></select><i data-icon="down"></i></span></label>
+            <label>提醒時間<span class="control time"><i data-icon="clock"></i><input type="time" id="time" required value="20:00" aria-label="提醒時間"><span id="time-text">20:00</span><i data-icon="down"></i></span></label>
+          </div>
+          <div class="preview" id="preview" role="status"></div>
+        </div>
+      </section>
+
+      <section class="panel result" aria-label="開賣時間與票價">
+        <div class="ticket" id="sale" aria-live="polite"></div>
+        <div class="breakdown">
+          <div class="section-head">
+            <h2><i data-icon="ticket"></i>票價試算</h2><span id="journey"></span>
+          </div>
+          <div id="fares"></div>
+          <div id="charges">
+            <label class="check"><input id="fee" type="checkbox">超商取票 <span>每張加收 NT$ 10</span></label><span id="fee-total"></span>
+          </div>
+          <div class="pay" aria-live="polite">
+            <div><strong>預估總額</strong><small id="saved"></small></div>
+            <strong class="amount"><span>NT$</span> <span id="amount"></span></strong>
+          </div>
+          <button class="primary" id="calendar"><i data-icon="calendarPlus"></i>加入行事曆</button>
+          <a class="primary" id="book-now" href="https://irs.thsrc.com.tw/IMINT?locale=tw" target="_blank" rel="noopener noreferrer" hidden>前往高鐵訂票<i data-icon="external"></i></a>
+          <p id="disclaimer"></p>
+        </div>
+      </section>
+    </div>
+    <div class="wrap extras">
+      <details>
+        <summary><i data-icon="info"></i>購票須知與優惠期限<i data-icon="down"></i></summary>
+        <div id="notes"></div>
+      </details>
+      <button class="plain" id="copy"><i data-icon="link"></i>複製行程連結</button>
+    </div>
+  </main>
+  <footer class="wrap">非台灣高鐵官方網站<span>·</span>資料核對於 <time id="updated"></time><span>·</span><button class="plain" data-open="sources">資料來源</button></footer>
+  <dialog id="day-picker" aria-labelledby="day-heading">
+    <div class="section-head"><h2 id="day-heading">選擇乘車日</h2><button class="close" aria-label="關閉" data-close><i data-icon="x"></i></button></div>
+    <div class="month-bar">
+      <button id="prev" aria-label="上個月"><i data-icon="left"></i></button>
+      <strong id="month" aria-live="polite"></strong>
+      <button id="next" aria-label="下個月"><i data-icon="right"></i></button>
+    </div>
+    <div id="week"></div><div id="days"></div>
+    <div class="picker-actions"><button id="first-day" class="plain">今天</button><label class="plain">跳至日期<input type="date" id="jump"></label></div>
+  </dialog>
+  <dialog id="passengers" aria-labelledby="passenger-heading">
+    <div class="section-head"><h2 id="passenger-heading">票種與張數</h2><button class="close" aria-label="關閉" data-close><i data-icon="x"></i></button></div>
+    <div id="counts"></div>
+    <p id="limit"></p>
+    <button class="primary" id="accept">確定</button>
+  </dialog>
+  <dialog id="calendar-options" aria-labelledby="calendar-heading">
+    <div class="section-head"><h2 id="calendar-heading"><i data-icon="calendarPlus"></i>加入行事曆</h2><button class="close" aria-label="關閉" data-close><i data-icon="x"></i></button></div>
+    <div id="calendar-content"></div>
+  </dialog>
+  <dialog id="edit" aria-labelledby="edit-heading">
+    <div class="section-head"><h2 id="edit-heading">調整開賣日期</h2><button class="close" data-close aria-label="關閉"><i data-icon="x"></i></button></div>
+    <p>有臨時公告時，可自行調整開賣日期。更換乘車日或車廂後會恢復自動計算。</p>
+    <form id="override"><div id="custom-dates"></div><div class="pair"><button type="button" class="secondary" id="reset">恢復自動</button><button class="primary">確定</button></div></form>
+  </dialog>
+  <dialog id="help" aria-labelledby="help-heading">
+    <div class="section-head"><h2 id="help-heading">使用說明</h2><button class="close" data-close aria-label="關閉"><i data-icon="x"></i></button></div>
+    <h3>選日期，看開賣時間</h3>
+    <p>對號座一般在乘車日前 28 天的台灣時間 00:00 開賣。週六、日的車票會在四週前的週五一起開賣。遇到已公告的疏運期間，優先採用公告日期。</p>
+    <p>若有新的調整公告，按開賣時間旁的鉛筆即可自行修改。已經開賣的車票可直接前往訂票。</p>
+    <h3>選票種，比較折扣</h3>
+    <p>在「票種與張數」調整人數，再點選票價列試算總額。預設試算最低可選折數，優惠名額及適用車次須到高鐵確認。來回分兩筆單程估算。</p>
+    <h3>設定行事曆通知</h3>
+    <p>「1 天前」指開賣前一天的指定時間。選「開賣當下」則在開賣時提醒。按「加入行事曆」後，請在自己的行事曆確認儲存並開啟通知。網頁本身不會推播或自動訂票。</p>
+    <p>行事曆匯入後不會同步更新。如更改行程，請移除舊事件後重新加入。分享連結包含行程與票種，請只傳給信任的人。</p>
+    <button class="secondary" data-open="sources">查看官方資料來源</button>
+  </dialog>
+  <dialog id="sources" aria-labelledby="source-heading">
+    <div class="section-head"><h2 id="source-heading">官方資料來源</h2><button class="close" data-close aria-label="關閉"><i data-icon="x"></i></button></div>
+    <p>本工具採用台灣高鐵公布的票價表及疏運日程，未連線查詢即時餘票。已收錄 2026、2027 年度疏運表，含 2028 年元旦。臨時變動請以最新公告為準。</p>
+    <div id="links"></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
