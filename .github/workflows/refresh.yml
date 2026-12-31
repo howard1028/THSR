@@ -52,7 +52,7 @@ jobs:
             git commit -m 'Refresh verified THSR fares, promotions and release dates' -- docs/data.js
             git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:main
             publish=true
-          elif [[ "$GITHUB_EVENT_NAME" == push ]] || ! node scripts/live.mjs; then
+          elif ! node scripts/live.mjs; then
             # Retry publication on the next check if a prior deployment failed.
             publish=true
           fi
